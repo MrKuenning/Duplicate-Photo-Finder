@@ -1,4 +1,12 @@
-# Photo & Slide Duplicate Finder — v1.0
+# Photo & Slide Duplicate Finder
+
+<p align="center">
+  <img src="app/assets/app_icon.png" alt="Photo & Slide Duplicate Finder Logo" width="128" />
+</p>
+
+A local desktop application for photographers, archivists, and families to find duplicate or similar scanned photos and slides, group visual events, and batch-write lossless EXIF and file dates.
+
+![Version](https://img.shields.io/badge/Version-1.0.0-blue?style=flat) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white) ![UI](https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat&logo=qt&logoColor=white) ![Engine](https://img.shields.io/badge/Engine-OpenCLIP-FF6F00?style=flat) ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6?style=flat)
 
 A local Windows desktop application built with **PyQt6** and **OpenCLIP** (`open_clip_torch`) for:
 1. **Finding & reviewing duplicate/similar scanned photos and slides** across thousands of images—even when resolution/DPI, crop/border, orientation, or exposure (bright vs. dark) differ.
