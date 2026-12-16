@@ -53,7 +53,8 @@ A local desktop application for photographers, archivists, and families to find 
 2. Extract the folder anywhere on your computer.
 3. Double-click **`PhotoDuplicateFinder.exe`** to launch the app.
 
-### Run from Source
+<details>
+<summary>Install and Run from Source</summary>
 
 > **Note:** Requires Python 3.10+ (64-bit Python 3.10 is recommended on Windows for lightweight DirectML GPU acceleration).
 
@@ -77,6 +78,8 @@ A local desktop application for photographers, archivists, and families to find 
 **Building a Standalone Windows EXE:**
 1. Ensure dependencies are installed via `Install (Windows).bat`.
 2. Double-click **`release\build_exe.bat`** to build `release\dist\PhotoDuplicateFinder\PhotoDuplicateFinder.exe` (supports `--onefile` or `--console`).
+
+</details>
 
 ---
 
