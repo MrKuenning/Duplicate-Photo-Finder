@@ -1,3 +1,7 @@
+<p align="center">
+  🚀 <strong><a href="https://mrkuenning.github.io">Explore more apps &amp; tools in the MrKuenning App Portfolio →</a></strong>
+</p>
+
 # Photo & Slide Duplicate Finder
 
 <p align="center">
@@ -12,10 +16,6 @@ A local desktop application for photographers, archivists, and families to find 
   <img src="https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat&logo=qt&logoColor=white" alt="UI" />
   <img src="https://img.shields.io/badge/Engine-OpenCLIP-FF6F00?style=flat" alt="Engine" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6?style=flat" alt="Platform" />
-</p>
-
-<p align="center">
-  🚀 <strong><a href="https://mrkuenning.github.io">Explore more apps &amp; tools in the MrKuenning App Portfolio →</a></strong>
 </p>
 
 <p align="center">
