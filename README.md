@@ -6,9 +6,17 @@
 
 A local desktop application for photographers, archivists, and families to find duplicate or similar scanned photos and slides, group visual events, and batch-write lossless EXIF and file dates.
 
-![Version](https://img.shields.io/badge/Version-1.0.0-blue?style=flat) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white) ![UI](https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat&logo=qt&logoColor=white) ![Engine](https://img.shields.io/badge/Engine-OpenCLIP-FF6F00?style=flat) ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6?style=flat)
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-1.0.0-blue?style=flat" alt="Version" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/UI-PyQt6-41CD52?style=flat&logo=qt&logoColor=white" alt="UI" />
+  <img src="https://img.shields.io/badge/Engine-OpenCLIP-FF6F00?style=flat" alt="Engine" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0078D6?style=flat" alt="Platform" />
+</p>
 
-More apps by MrKuenning: [mrkuenning.github.io](https://mrkuenning.github.io)
+<p align="center">
+  🚀 <strong><a href="https://mrkuenning.github.io">Explore more apps &amp; tools in the MrKuenning App Portfolio →</a></strong>
+</p>
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/267d3aaf-7dd0-42d7-ac64-859b337d8d41" alt="Photo & Slide Duplicate Finder Main UI" width="800" />
