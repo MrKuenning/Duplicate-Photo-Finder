@@ -10,8 +10,9 @@ A local desktop application for photographers, archivists, and families to find 
 
 More apps by MrKuenning: [mrkuenning.github.io](https://mrkuenning.github.io)
 
-<!-- TODO: Add main UI screenshot -->
-<!-- <p align="center"><img src="assets/screenshot_main.png" alt="Photo & Slide Duplicate Finder Main UI" width="800" /></p> -->
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/267d3aaf-7dd0-42d7-ac64-859b337d8d41" alt="Photo & Slide Duplicate Finder Main UI" width="800" />
+</p>
 
 ---
 
@@ -24,18 +25,15 @@ More apps by MrKuenning: [mrkuenning.github.io](https://mrkuenning.github.io)
 - **Safe File Removal with Undo:** Never permanently deletes files directly—moves unwanted copies to a Quarantine folder or your Recycle Bin/Trash with full undo support.
 - **100% Private & Local:** Everything runs on your own computer; your photos never leave your drive.
 
-<!-- TODO: Add example screenshots of main functions -->
-<!--
 <p align="center">
-  <img src="assets/screenshot_duplicates.png" alt="Duplicate Review Example" width="750" /><br/>
-  <em>Side-by-side duplicate review with automatic quality ranking</em>
+  <img src="https://github.com/user-attachments/assets/e530c37a-8684-4ad8-a8ec-e57080eee437" alt="Duplicate Comparison Example" width="750" /><br/>
+  <em>Side-by-side duplicate comparison with automatic quality ranking</em>
 </p>
 
 <p align="center">
-  <img src="assets/screenshot_date_photos.png" alt="Event Grouping & Dating Example" width="750" /><br/>
+  <img src="https://github.com/user-attachments/assets/c3ce8a5a-cd1e-4216-9215-4dd32d26ecb2" alt="Date Event Grouping Example" width="750" /><br/>
   <em>Grouping scanned photos by event to spot missing or conflicting dates</em>
 </p>
--->
 
 ---
 
