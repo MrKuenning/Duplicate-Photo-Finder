@@ -1,0 +1,43 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+/release 
+concept.md
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Runtime app data (SQLite index cache, quarantine staging, audit logs)
+data/
+quarantine/
+audit_logs/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# PyInstaller / release build outputs (keep release/build_exe.bat tracked)
+release/build/
+release/dist/
+release/*.spec
+build/
+dist/
+*.spec
+
+# Logs & temporary files
+*.log
+*.tmp
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
