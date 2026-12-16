@@ -24,7 +24,18 @@ More apps by MrKuenning: [mrkuenning.github.io](https://mrkuenning.github.io)
 - **Safe File Removal with Undo:** Never permanently deletes files directly—moves unwanted copies to a Quarantine folder or your Recycle Bin/Trash with full undo support.
 - **100% Private & Local:** Everything runs on your own computer; your photos never leave your drive.
 
-<!-- TODO: Add example screenshots of main functions (Duplicates tab & Date Photos tab) -->
+<!-- TODO: Add example screenshots of main functions -->
+<!--
+<p align="center">
+  <img src="assets/screenshot_duplicates.png" alt="Duplicate Review Example" width="750" /><br/>
+  <em>Side-by-side duplicate review with automatic quality ranking</em>
+</p>
+
+<p align="center">
+  <img src="assets/screenshot_date_photos.png" alt="Event Grouping & Dating Example" width="750" /><br/>
+  <em>Grouping scanned photos by event to spot missing or conflicting dates</em>
+</p>
+-->
 
 ---
 
