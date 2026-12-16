@@ -1,4 +1,4 @@
-<p align="center">
+<p align="right">
   🚀 <strong><a href="https://mrkuenning.github.io">Explore more apps &amp; tools in the MrKuenning App Portfolio →</a></strong>
 </p>
 
