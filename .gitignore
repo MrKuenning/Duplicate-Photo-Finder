@@ -5,8 +5,10 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
-/release 
+release/
 concept.md
+Test/
+.cache/
 
 # Virtual environments
 .venv/

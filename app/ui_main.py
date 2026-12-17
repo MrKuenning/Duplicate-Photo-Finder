@@ -2029,7 +2029,7 @@ class MainWindow(QMainWindow):
                 "padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700;"
             )
             self.lbl_device_badge.setToolTip(
-                "Running on CPU. Run install.bat to enable lightweight DirectML GPU acceleration."
+                "Running on CPU. Run install_windows.bat (Windows) or install_linux.sh (Linux) to enable GPU acceleration."
             )
         else:
             self.lbl_device_badge.setText(label)
