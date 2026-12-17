@@ -61,9 +61,9 @@ echo
 echo "Installing application dependencies from requirements.txt..."
 "$VENV_PY" -m pip install -r requirements.txt
 
-chmod +x "$SCRIPT_DIR/run_linux.sh" 2>/dev/null || true
+chmod +x "$SCRIPT_DIR/run (linux).sh" 2>/dev/null || true
 
 echo
 echo "============================================================"
-echo "  Installation complete! Run ./run_linux.sh to launch."
+echo "  Installation complete! Run ./\"run (linux).sh\" to launch."
 echo "============================================================"

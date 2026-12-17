@@ -72,8 +72,8 @@ if not errorlevel 1 (
 if errorlevel 1 (
     echo [NOTE] DirectML ^(torch-directml^) only publishes wheels for 64-bit Python 3.10.
     echo        This .venv is using a different Python version, so DirectML cannot be installed here.
-    echo        To enable DirectML: install 64-bit Python 3.10, delete .venv, and re-run install_windows.bat
-    echo        ^(Or run "install_windows.bat --cuda" if you have an NVIDIA GPU.^)
+    echo        To enable DirectML: install 64-bit Python 3.10, delete .venv, and re-run "Install (Windows).bat"
+    echo        ^(Or run "Install (Windows).bat" --cuda if you have an NVIDIA GPU.^)
     echo.
     echo Continuing with standard requirements.txt ^(CPU PyTorch^)...
     "%VENV_PY%" -m pip install -r requirements.txt
@@ -81,7 +81,7 @@ if errorlevel 1 (
 )
 
 echo Installing DirectML GPU acceleration ^(lightweight, works on NVIDIA/AMD/Intel GPUs^)...
-echo ^(Tip: run "install_windows.bat --cuda" if you prefer NVIDIA CUDA instead.^)
+echo ^(Tip: run "Install (Windows).bat" --cuda if you prefer NVIDIA CUDA instead.^)
 "%VENV_PY%" -m pip install --pre torch-directml
 if errorlevel 1 (
     echo.
@@ -99,7 +99,7 @@ if errorlevel 1 (
 
 echo.
 echo ============================================================
-echo   Installation complete! Double-click run_windows.bat to launch.
+echo   Installation complete! Double-click "Run (Windows).bat" to launch.
 echo ============================================================
 pause
 exit /b 0

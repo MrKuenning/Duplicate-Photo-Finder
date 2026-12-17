@@ -10,7 +10,7 @@ if [ ! -x "$PY_EXE" ]; then
         PY_EXE="python3"
     else
         echo "[ERROR] Virtual environment not found and python3 is not on PATH."
-        echo "Please run ./install_linux.sh first."
+        echo "Please run ./\"install (linux).sh\" first."
         exit 1
     fi
 fi
