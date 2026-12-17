@@ -4,9 +4,23 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import os
 import sys
 import traceback
 from pathlib import Path
+
+# When launched via pythonw.exe or PyInstaller --windowed on Windows,
+# sys.stdout and sys.stderr are None. Libraries like tqdm / huggingface_hub
+# crash with AttributeError("'NoneType' object has no attribute 'write'")
+# during model downloads unless valid writable streams are present.
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    os.environ.setdefault("TQDM_DISABLE", "1")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    os.environ.setdefault("TQDM_DISABLE", "1")
 
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gc
 import os
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -95,6 +97,15 @@ class ClipEmbedder:
         with self._load_lock:
             if self.model is not None:
                 return
+            # Guard against windowless pythonw.exe / PyInstaller --windowed where stdout/stderr are None
+            if sys.stdout is None:
+                sys.stdout = open(os.devnull, "w", encoding="utf-8")
+                os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+                os.environ.setdefault("TQDM_DISABLE", "1")
+            if sys.stderr is None:
+                sys.stderr = open(os.devnull, "w", encoding="utf-8")
+                os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+                os.environ.setdefault("TQDM_DISABLE", "1")
             try:
                 import torch
             except ImportError as exc:
@@ -167,24 +178,85 @@ class ClipEmbedder:
             return True
         return self.device is not None and self.device.type in ("cuda", "mps")
 
-    def _encode_tensor_batch(self, batch_cpu):
+    @staticmethod
+    def _is_oom_error(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return any(
+            kw in msg
+            for kw in (
+                "not enough memory",
+                "out of memory",
+                "cuda out of memory",
+                "alloc",
+                "insufficient memory",
+                "e_outofmemory",
+            )
+        )
+
+    def _fallback_to_cpu(self, log_fn=None) -> None:
+        import torch
+
+        if self.device is not None and not self._is_directml and self.device.type == "cpu":
+            return
+        if log_fn:
+            log_fn("GPU ran out of memory — falling back to CPU for remaining images.")
+        self._is_directml = False
+        self.device = torch.device("cpu")
+        self.device_label = "CPU (Fallback)"
+        if self.model is not None:
+            self.model = self.model.to(self.device)
+        gc.collect()
+
+    def _encode_tensor_batch(self, batch_cpu, log_fn=None) -> np.ndarray:
         import torch
         import torch.nn.functional as F
 
-        batch = batch_cpu.to(self.device)
-        with torch.no_grad():
-            if not self._is_directml and self.device.type == "cuda":
-                with torch.amp.autocast("cuda"):
+        n = int(batch_cpu.shape[0])
+        if n == 0:
+            return np.empty((0, 0), dtype=np.float32)
+
+        try:
+            batch = batch_cpu.to(self.device)
+            with torch.no_grad():
+                if not self._is_directml and self.device.type == "cuda":
+                    with torch.amp.autocast("cuda"):
+                        feats = self.model.encode_image(batch)
+                else:
                     feats = self.model.encode_image(batch)
-            else:
-                feats = self.model.encode_image(batch)
-            feats = F.normalize(feats.float(), dim=-1)
-        return feats.cpu().numpy().astype(np.float32)
+                feats = F.normalize(feats.float(), dim=-1)
+            out = feats.cpu().numpy().astype(np.float32)
+            del batch, feats
+            return out
+        except RuntimeError as exc:
+            if not self._is_oom_error(exc):
+                raise
+            # Release GPU allocations before retrying with smaller chunks
+            gc.collect()
+            if not self._is_directml and self.device is not None and self.device.type == "cuda":
+                try:
+                    torch.cuda.empty_cache()
+                except Exception:
+                    pass
+
+            if n > 1:
+                mid = n // 2
+                if log_fn:
+                    log_fn(f"GPU memory tight at batch size {n}; retrying with smaller sub-batches...")
+                left = self._encode_tensor_batch(batch_cpu[:mid], log_fn=log_fn)
+                right = self._encode_tensor_batch(batch_cpu[mid:], log_fn=log_fn)
+                return np.concatenate([left, right], axis=0)
+
+            # Batch size 1 still OOMed on GPU -> fall back cleanly to CPU
+            if self._is_directml or (self.device is not None and self.device.type != "cpu"):
+                self._fallback_to_cpu(log_fn=log_fn)
+                return self._encode_tensor_batch(batch_cpu, log_fn=log_fn)
+            raise
 
     def embed_pil_batch(
         self,
         images: Sequence[Image.Image],
         rot_invariant: bool = False,
+        log_fn=None,
     ) -> np.ndarray:
         """Extract L2-normalized float32 embeddings for a batch of RGB PIL images.
 
@@ -195,12 +267,22 @@ class ClipEmbedder:
         if not images:
             return np.empty((0, 0), dtype=np.float32)
 
-        self.ensure_loaded()
+        self.ensure_loaded(log_fn=log_fn)
+
+        if self._is_directml:
+            max_sub_batch = 4 if self.spec.key == "ViT-L-14" else 8
+        elif self.is_gpu:
+            max_sub_batch = 16 if self.spec.key == "ViT-L-14" else 32
+        else:
+            max_sub_batch = 8 if self.spec.key == "ViT-L-14" else 16
 
         if not rot_invariant:
             tensors = [self.preprocess(img) for img in images]
-            batch = torch.stack(tensors, dim=0)
-            return self._encode_tensor_batch(batch)
+            chunks = []
+            for start in range(0, len(tensors), max_sub_batch):
+                batch = torch.stack(tensors[start : start + max_sub_batch], dim=0)
+                chunks.append(self._encode_tensor_batch(batch, log_fn=log_fn))
+            return np.concatenate(chunks, axis=0)
 
         # Rotation-invariant mode: encode 0°, 90°, 180°, 270° for each image
         all_tensors = []
@@ -210,11 +292,10 @@ class ClipEmbedder:
             all_tensors.append(self.preprocess(img.transpose(Image.Transpose.ROTATE_180)))
             all_tensors.append(self.preprocess(img.transpose(Image.Transpose.ROTATE_270)))
 
-        sub_batch_size = 32 if self.is_gpu else 16
         chunks = []
-        for start in range(0, len(all_tensors), sub_batch_size):
-            batch = torch.stack(all_tensors[start : start + sub_batch_size], dim=0)
-            chunks.append(self._encode_tensor_batch(batch))
+        for start in range(0, len(all_tensors), max_sub_batch):
+            batch = torch.stack(all_tensors[start : start + max_sub_batch], dim=0)
+            chunks.append(self._encode_tensor_batch(batch, log_fn=log_fn))
 
         flat = np.concatenate(chunks, axis=0)
         dim = flat.shape[-1]
@@ -404,11 +485,16 @@ class IndexWorker(QThread):
 
             if self._explicit_batch_size:
                 batch_size = self._explicit_batch_size
-            else:
-                if embedder.is_gpu:
-                    batch_size = 12 if self.rot_invariant else 32
+            elif embedder._is_directml:
+                # Integrated GPUs on DirectML have smaller allocation heaps; keep batches lean
+                if self.model_key == "ViT-L-14":
+                    batch_size = 2 if self.rot_invariant else 4
                 else:
-                    batch_size = 4 if self.rot_invariant else 12
+                    batch_size = 3 if self.rot_invariant else 8
+            elif embedder.is_gpu:
+                batch_size = 12 if self.rot_invariant else 24
+            else:
+                batch_size = 4 if self.rot_invariant else 10
 
             newly_indexed = 0
             errors = 0
@@ -437,6 +523,15 @@ class IndexWorker(QThread):
                     try:
                         rgb, w, h, fmt, exif_date = load_image_rgb(path)
                         metrics = compute_quality_metrics(rgb, w, h, fmt, exif_date)
+                        # Shrink to a lightweight CLIP working copy immediately so we never hold
+                        # multiple full-resolution 4800dpi TIFF buffers in RAM at once.
+                        if max(w, h) > 384:
+                            clip_img = rgb.copy()
+                            clip_img.thumbnail((384, 384), Image.Resampling.LANCZOS)
+                            rgb.close()
+                        else:
+                            clip_img = rgb
+
                         rec = ImageRecord(
                             path=path,
                             root_folder=root,
@@ -458,7 +553,7 @@ class IndexWorker(QThread):
                             status="ok",
                             indexed_at=time.time(),
                         )
-                        pil_images.append(rgb)
+                        pil_images.append(clip_img)
                         valid_records.append(rec)
                     except Exception as exc:
                         errors += 1
@@ -482,14 +577,23 @@ class IndexWorker(QThread):
 
                 if valid_records:
                     embeddings = embedder.embed_pil_batch(
-                        pil_images, rot_invariant=self.rot_invariant
+                        pil_images,
+                        rot_invariant=self.rot_invariant,
+                        log_fn=self.log_message.emit,
                     )
                     for rec, emb in zip(valid_records, embeddings):
                         rec.embedding = emb
                     newly_indexed += len(valid_records)
 
-                # Release PIL image memory immediately
+                # Release PIL image memory immediately and periodically reclaim DirectML buffers
+                for im in pil_images:
+                    try:
+                        im.close()
+                    except Exception:
+                        pass
                 pil_images.clear()
+                if embedder._is_directml and (newly_indexed % 32 < batch_size):
+                    gc.collect()
 
                 # Commit both valid and error records incrementally
                 self.db.upsert_images_batch(valid_records + error_records)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -49,6 +50,7 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -1680,6 +1682,15 @@ class DatePhotosTab(QWidget):
         if res.restored_count > 0 and self.main_window.root_folders:
             self._on_build_date_groups()
 
+    def clear_results(self) -> None:
+        self.date_groups.clear()
+        self.filtered_groups.clear()
+        self.active_group = None
+        self.list_events.clear()
+        self._clear_grid()
+        self._set_stage_message("Select or scan a folder, then click 'Find Event Groups'.")
+        self.lbl_stats.setText("0 events")
+
     def shutdown(self) -> None:
         if self._worker and self._worker.isRunning():
             self._worker.cancel()
@@ -1702,14 +1713,23 @@ class MainWindow(QMainWindow):
 
         self.db = Database(db_path)
         self.app_data_dir = Path(db_path).parent
+        self.state_file = self.app_data_dir / "ui_state.json"
         self.log_dir = self.app_data_dir / "audit_logs"
         self.default_quarantine = str(self.app_data_dir / "quarantine")
+
+        self.recent_folders: List[str] = []
+        self.last_browse_dir: str = ""
+        self._load_ui_state()
 
         self.root_folders: List[str] = []
         if initial_folders:
             for f in initial_folders:
                 if os.path.isdir(f):
-                    self.root_folders.append(os.path.abspath(f))
+                    abs_f = os.path.abspath(f)
+                    self.root_folders.append(abs_f)
+                    self._record_recent_folder(abs_f)
+
+        self.setAcceptDrops(True)
 
         self.weights = QualityWeights()
         self.model_key: str = "ViT-B-32"
@@ -1762,16 +1782,26 @@ class MainWindow(QMainWindow):
         top_layout.setSpacing(6)
 
         row1 = QHBoxLayout()
-        row1.setSpacing(8)
+        row1.setSpacing(6)
         self.btn_add_folder = QPushButton("+ Add Folder…")
+        self.btn_add_folder.setToolTip("Browse for a photo folder (opens at your last-used location)")
         self.btn_add_folder.clicked.connect(self._on_add_folder)
+
+        self.btn_recent_folders = QPushButton("Recent ▾")
+        self.btn_recent_folders.setToolTip("Pick from recent folders or remove individual selected folders")
+        self.menu_recent = QMenu(self)
+        self.menu_recent.aboutToShow.connect(self._populate_recent_menu)
+        self.btn_recent_folders.setMenu(self.menu_recent)
+
         self.btn_clear_folders = QPushButton("Clear")
-        self.btn_clear_folders.setToolTip("Clear selected scan folders")
+        self.btn_clear_folders.setToolTip("Clear selected folders and reset loaded match/event lists")
         self.btn_clear_folders.clicked.connect(self._on_clear_folders)
-        self.lbl_folders = QLabel("No folders selected")
+
+        self.lbl_folders = QLabel("No folders selected (click '+ Add Folder…' or drag & drop folders here)")
         self.lbl_folders.setStyleSheet("color:#c9d1d9;")
 
         row1.addWidget(self.btn_add_folder)
+        row1.addWidget(self.btn_recent_folders)
         row1.addWidget(self.btn_clear_folders)
         row1.addWidget(self.lbl_folders, 1)
 
@@ -2046,23 +2076,152 @@ class MainWindow(QMainWindow):
         self.txt_log.setVisible(checked)
         self.btn_toggle_log.setText("Log ▴" if checked else "Log ▾")
 
+    def _load_ui_state(self) -> None:
+        try:
+            if self.state_file.is_file():
+                data = json.loads(self.state_file.read_text(encoding="utf-8"))
+                self.last_browse_dir = str(data.get("last_browse_dir", "") or "")
+                raw_recent = data.get("recent_folders", [])
+                if isinstance(raw_recent, list):
+                    self.recent_folders = [
+                        os.path.abspath(p)
+                        for p in raw_recent
+                        if isinstance(p, str) and os.path.isdir(p)
+                    ][:12]
+        except Exception:
+            pass
+
+    def _save_ui_state(self) -> None:
+        try:
+            self.app_data_dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "last_browse_dir": self.last_browse_dir,
+                "recent_folders": self.recent_folders[:12],
+            }
+            self.state_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _record_recent_folder(self, folder_path: str) -> None:
+        abs_f = os.path.abspath(folder_path)
+        self.recent_folders = [p for p in self.recent_folders if os.path.normcase(p) != os.path.normcase(abs_f)]
+        self.recent_folders.insert(0, abs_f)
+        self.recent_folders = self.recent_folders[:12]
+        parent = os.path.dirname(abs_f)
+        self.last_browse_dir = parent if (parent and os.path.isdir(parent)) else abs_f
+        self._save_ui_state()
+
+    def _add_root_folder(self, folder_path: str) -> bool:
+        abs_f = os.path.abspath(folder_path)
+        if not os.path.isdir(abs_f):
+            return False
+        self._record_recent_folder(abs_f)
+        if any(os.path.normcase(p) == os.path.normcase(abs_f) for p in self.root_folders):
+            return False
+        self.root_folders.append(abs_f)
+        self._refresh_folder_label()
+        self.append_log(f"Added folder: {abs_f}")
+        return True
+
+    def _remove_root_folder(self, folder_path: str) -> None:
+        self.root_folders = [
+            p for p in self.root_folders if os.path.normcase(p) != os.path.normcase(folder_path)
+        ]
+        self._refresh_folder_label()
+        if not self.root_folders:
+            self._reset_loaded_results()
+        self.append_log(f"Removed folder: {folder_path}")
+
+    def _populate_recent_menu(self) -> None:
+        self.menu_recent.clear()
+
+        if self.root_folders:
+            hdr_active = self.menu_recent.addAction("Selected Folders (click to remove):")
+            hdr_active.setEnabled(False)
+            for f in list(self.root_folders):
+                act = self.menu_recent.addAction(f"✕  {f}")
+                act.triggered.connect(lambda _=False, p=f: self._remove_root_folder(p))
+            self.menu_recent.addSeparator()
+
+        hdr_rec = self.menu_recent.addAction("Recent Folders:")
+        hdr_rec.setEnabled(False)
+        existing_recent = [p for p in self.recent_folders if os.path.isdir(p)]
+        if existing_recent:
+            norm_selected = {os.path.normcase(p) for p in self.root_folders}
+            for f in existing_recent:
+                already = os.path.normcase(f) in norm_selected
+                prefix = "✓  " if already else "📁  "
+                act = self.menu_recent.addAction(f"{prefix}{f}")
+                if already:
+                    act.triggered.connect(lambda _=False, p=f: self._remove_root_folder(p))
+                else:
+                    act.triggered.connect(lambda _=False, p=f: self._add_root_folder(p))
+            self.menu_recent.addSeparator()
+            act_clear_rec = self.menu_recent.addAction("Clear Recent History")
+            act_clear_rec.triggered.connect(self._on_clear_recent_history)
+        else:
+            empty_act = self.menu_recent.addAction("(No recent folders yet)")
+            empty_act.setEnabled(False)
+
+    def _on_clear_recent_history(self) -> None:
+        self.recent_folders.clear()
+        self._save_ui_state()
+        self.append_log("Cleared recent folder history.")
+
     def _on_add_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Select Photo/Slide Root Folder")
+        start_dir = ""
+        if self.last_browse_dir and os.path.isdir(self.last_browse_dir):
+            start_dir = self.last_browse_dir
+        elif self.root_folders and os.path.isdir(os.path.dirname(self.root_folders[-1])):
+            start_dir = os.path.dirname(self.root_folders[-1])
+
+        folder = QFileDialog.getExistingDirectory(
+            self, "Select Photo/Slide Root Folder", start_dir
+        )
         if not folder:
             return
-        abs_f = os.path.abspath(folder)
-        if abs_f not in self.root_folders:
-            self.root_folders.append(abs_f)
-            self._refresh_folder_label()
-            self.append_log(f"Added folder: {abs_f}")
+        self._add_root_folder(folder)
+
+    def _reset_loaded_results(self) -> None:
+        self.groups.clear()
+        self.filtered_groups.clear()
+        self.active_group = None
+        self.list_groups.clear()
+        self._clear_stage()
+        self.lbl_group_header.setText("Select a match group to inspect candidates")
+        self._refresh_stats()
+        if hasattr(self, "date_tab"):
+            self.date_tab.clear_results()
 
     def _on_clear_folders(self) -> None:
         self.root_folders.clear()
         self._refresh_folder_label()
+        self._reset_loaded_results()
+        self.append_log("Cleared selected folders and results.")
+
+    def dragEnterEvent(self, event) -> None:
+        if event.mimeData().hasUrls():
+            for url in event.mimeData().urls():
+                if url.isLocalFile() and os.path.isdir(url.toLocalFile()):
+                    event.acceptProposedAction()
+                    return
+        event.ignore()
+
+    def dropEvent(self, event) -> None:
+        if self._is_busy():
+            return
+        added = 0
+        for url in event.mimeData().urls():
+            if url.isLocalFile():
+                local_path = url.toLocalFile()
+                if os.path.isdir(local_path) and self._add_root_folder(local_path):
+                    added += 1
+        if added:
+            event.acceptProposedAction()
 
     def _refresh_folder_label(self) -> None:
         if not self.root_folders:
-            self.lbl_folders.setText("No folders selected")
+            self.lbl_folders.setText("No folders selected (click '+ Add Folder…' or drag & drop folders)")
             self.lbl_folders.setToolTip("")
         elif len(self.root_folders) == 1:
             self.lbl_folders.setText(self.root_folders[0])
@@ -2184,6 +2343,7 @@ class MainWindow(QMainWindow):
     def _set_busy_ui(self, busy: bool, pausable: bool = False) -> None:
         self.btn_scan.setEnabled(not busy)
         self.btn_add_folder.setEnabled(not busy)
+        self.btn_recent_folders.setEnabled(not busy)
         self.btn_clear_folders.setEnabled(not busy)
         self.combo_sensitivity.setEnabled(not busy)
         self.btn_settings.setEnabled(not busy)
