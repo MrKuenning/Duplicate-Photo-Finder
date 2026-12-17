@@ -15,7 +15,7 @@ set "PYW_EXE=%~dp0.venv\Scripts\pythonw.exe"
 if not exist "%PYW_EXE%" (
     where pythonw >nul 2>&1
     if errorlevel 1 (
-        echo [ERROR] pythonw.exe was not found. Please run install_windows.bat first.
+        echo [ERROR] pythonw.exe was not found. Please run "Install (Windows).bat" first.
         pause
         exit /b 1
     )
